@@ -193,3 +193,4 @@ export function generateAlignmentChallenge(difficulty = 'facil', prevA = '') {
   const pick = pool[Math.floor(Math.random() * pool.length)];
   return { ...pick };
 }
+

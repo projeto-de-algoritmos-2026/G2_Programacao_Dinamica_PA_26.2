@@ -106,3 +106,4 @@ export function generateLisChallenge(difficulty = 'facil') {
   }
   return nums;
 }
+

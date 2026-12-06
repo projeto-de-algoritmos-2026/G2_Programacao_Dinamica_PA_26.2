@@ -83,3 +83,4 @@ export function generateKnapsackChallenge(difficulty = 'facil') {
     items,
   };
 }
+
