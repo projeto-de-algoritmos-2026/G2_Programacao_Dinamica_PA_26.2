@@ -9,6 +9,7 @@ import { COMBAT_MOVES, getCombatRank } from '../../game/campaignData.js';
 
 export default function BattleClashPhase({
   floorData,
+  nextFloorName,
   attackPower,
   xrayMode,
   onResolveClash,
@@ -118,7 +119,7 @@ export default function BattleClashPhase({
               fontWeight: 700,
             }}
           >
-            Fase 1 de 2 — Duelo de Posturas
+            Andar {floorData.floor} — Duelo de Posturas
           </div>
           <h2 className="font-display" style={{ fontSize: '1.35rem', marginTop: 2 }}>
             Sincronize seus Contra-Ataques
@@ -324,10 +325,10 @@ export default function BattleClashPhase({
 
           <button
             type="button"
-            className="btn btn-arcane"
+            className="btn btn-gold"
             onClick={() => onResolveClash({ advance: true })}
           >
-            <span>Quebrar Escudo Arcano</span>
+            <span>Subir para o Andar {floorData.floor + 1} ({nextFloorName})</span>
             <ArrowRight size={16} />
           </button>
         </div>
@@ -388,3 +389,4 @@ export default function BattleClashPhase({
     </div>
   );
 }
+

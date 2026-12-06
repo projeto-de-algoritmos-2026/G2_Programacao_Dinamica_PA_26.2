@@ -4,6 +4,7 @@ import { solveKnapsack } from '../../algorithms/knapsack.js';
 
 export default function ForgeInventoryPhase({
   floorData,
+  nextFloorName,
   xrayMode,
   onConfirmLoadout,
 }) {
@@ -72,7 +73,7 @@ export default function ForgeInventoryPhase({
               fontWeight: 700,
             }}
           >
-            Preparação — Andar {floorData.floor}
+            Andar {floorData.floor} — Arsenal da Torre
           </div>
           <h2 className="font-display" style={{ fontSize: '1.4rem', marginTop: 2 }}>
             <Hammer
@@ -80,11 +81,10 @@ export default function ForgeInventoryPhase({
               style={{ display: 'inline', marginRight: 8, verticalAlign: 'middle' }}
               color="#facc15"
             />
-            Forja do Guardião
+            {floorData.bossName}
           </h2>
           <p style={{ color: 'var(--text-secondary)', fontSize: '0.88rem', marginTop: 2 }}>
-            Antes de encarar <strong>{floorData.bossName}</strong>, escolha as
-            relíquias que vai carregar. Sua mochila suporta no máximo{' '}
+            {floorData.flavor} Sua mochila suporta no máximo{' '}
             <strong className="mono">{floorData.bagCapacity} kg</strong>.
           </p>
         </div>
@@ -95,7 +95,7 @@ export default function ForgeInventoryPhase({
           disabled={isOverload || equippedIds.length === 0}
           onClick={handleEnterBattle}
         >
-          <span>Entrar na Arena</span>
+          <span>Subir para o Andar {floorData.floor + 1} ({nextFloorName})</span>
           <ArrowRight size={16} />
         </button>
       </div>
@@ -253,3 +253,4 @@ export default function ForgeInventoryPhase({
     </div>
   );
 }
+

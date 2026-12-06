@@ -5,6 +5,7 @@ import { generateRuneArena } from '../../game/campaignData.js';
 
 export default function ArcaneChainPhase({
   floorData,
+  isLastFloor,
   attackPower,
   xrayMode,
   onResolveArcane,
@@ -116,7 +117,7 @@ export default function ArcaneChainPhase({
               fontWeight: 700,
             }}
           >
-            Fase 2 de 2 — Quebra de Escudo Arcano
+            Andar {floorData.floor} — Quebra de Escudo Arcano
           </div>
           <h2 className="font-display" style={{ fontSize: '1.35rem', marginTop: 2 }}>
             Canalize a Maior Cadeia de Runas
@@ -267,7 +268,11 @@ export default function ArcaneChainPhase({
             className="btn btn-gold"
             onClick={() => onResolveArcane({ advance: true })}
           >
-            <span>Continuar Jornada</span>
+            <span>
+              {isLastFloor
+                ? 'Conquistar a Torre!'
+                : `Subir para o Andar ${floorData.floor + 1}`}
+            </span>
             <ArrowRight size={16} />
           </button>
         </div>
@@ -322,3 +327,4 @@ export default function ArcaneChainPhase({
     </div>
   );
 }
+
