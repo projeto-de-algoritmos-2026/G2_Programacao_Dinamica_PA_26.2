@@ -1,5 +1,6 @@
 export default function BattleArenaHeader({
   floorData,
+  totalFloors,
   heroHp,
   heroMaxHp,
   bossHp,
@@ -55,7 +56,7 @@ export default function BattleArenaHeader({
             marginBottom: 4,
           }}
         >
-          Andar {floorData.floor} / 3
+          Andar {floorData.floor} / {totalFloors}
         </div>
         <div className="vs-badge">VS</div>
         {combatFeedback && (
@@ -101,3 +102,4 @@ export default function BattleArenaHeader({
     </section>
   );
 }
+

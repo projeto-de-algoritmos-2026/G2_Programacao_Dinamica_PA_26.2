@@ -169,6 +169,48 @@ button {
   padding: 24px 20px 56px;
 }
 
+/* Barra de Progresso dos Andares da Torre */
+.tower-stepper {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 20px;
+}
+
+.tower-step {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 700;
+  background: var(--bg-panel);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  transition: all 0.2s ease;
+}
+
+.tower-step.current {
+  border-color: var(--gold);
+  color: #fef3c7;
+  background: rgba(245, 158, 11, 0.16);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.25);
+}
+
+.tower-step.cleared {
+  border-color: rgba(16, 185, 129, 0.5);
+  color: #6ee7b7;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.tower-step-arrow {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
 /* Painéis e Botões */
 .panel {
   background: linear-gradient(180deg, rgba(21, 27, 48, 0.96), rgba(15, 20, 36, 0.98));

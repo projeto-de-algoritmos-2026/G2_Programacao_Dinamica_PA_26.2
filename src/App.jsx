@@ -1,6 +1,16 @@
 import { useState } from 'react';
-import { Swords, Shield, Heart, Trophy, Cpu, RotateCcw, Sparkles } from 'lucide-react';
-import { FLOORS } from './game/campaignData.js';
+import {
+  Swords,
+  Shield,
+  Heart,
+  Trophy,
+  Cpu,
+  RotateCcw,
+  Sparkles,
+  CheckCircle2,
+  Flame,
+} from 'lucide-react';
+import { TOWER_FLOORS, HARD_TOWER_FLOORS } from './game/campaignData.js';
 import BattleArenaHeader from './components/rpg/BattleArenaHeader.jsx';
 import ForgeInventoryPhase from './components/rpg/ForgeInventoryPhase.jsx';
 import BattleClashPhase from './components/rpg/BattleClashPhase.jsx';
@@ -9,10 +19,11 @@ import ArcaneChainPhase from './components/rpg/ArcaneChainPhase.jsx';
 const HERO_MAX_HP = 100;
 
 export default function App() {
-  const [screen, setScreen] = useState('title'); // 'title' | 'forge' | 'clash' | 'arcane' | 'victory' | 'gameover'
+  const [screen, setScreen] = useState('title'); // 'title' | 'playing' | 'victory' | 'gameover'
+  const [isHardMode, setIsHardMode] = useState(false);
   const [floorIndex, setFloorIndex] = useState(0);
   const [heroHp, setHeroHp] = useState(HERO_MAX_HP);
-  const [bossHp, setBossHp] = useState(FLOORS[0].bossHp);
+  const [bossHp, setBossHp] = useState(0);
   const [attackPower, setAttackPower] = useState(0);
   const [synergyBonus, setSynergyBonus] = useState(false);
   const [score, setScore] = useState(0);
@@ -21,7 +32,10 @@ export default function App() {
   const [hitTarget, setHitTarget] = useState(null);
   const [xrayMode, setXrayMode] = useState(false);
 
-  const floorData = FLOORS[floorIndex];
+  const activeFloors = isHardMode ? HARD_TOWER_FLOORS : TOWER_FLOORS;
+  const floorData = activeFloors[floorIndex];
+  const nextFloor = activeFloors[floorIndex + 1] || null;
+  const totalFloors = activeFloors[activeFloors.length - 1].floor;
 
   function triggerHit(target, msg) {
     setHitTarget(target);
@@ -29,16 +43,37 @@ export default function App() {
     setTimeout(() => setHitTarget(null), 500);
   }
 
-  function startExpedition() {
+  function startExpedition(hard = false) {
+    const list = hard ? HARD_TOWER_FLOORS : TOWER_FLOORS;
+    setIsHardMode(hard);
     setFloorIndex(0);
     setHeroHp(HERO_MAX_HP);
-    setBossHp(FLOORS[0].bossHp);
+    setBossHp(list[0].bossHp || 0);
     setAttackPower(0);
     setSynergyBonus(false);
-    setScore(0);
-    setPerfectRanks(0);
+    if (!hard) {
+      setScore(0);
+      setPerfectRanks(0);
+    }
     setCombatFeedback('');
-    setScreen('forge');
+    setScreen('playing');
+  }
+
+  function advanceToNextFloor() {
+    if (heroHp <= 0) {
+      setScreen('gameover');
+      return;
+    }
+
+    if (floorIndex + 1 < activeFloors.length) {
+      const nextIdx = floorIndex + 1;
+      const nextF = activeFloors[nextIdx];
+      setFloorIndex(nextIdx);
+      setBossHp(nextF.bossHp || 0);
+      setCombatFeedback(nextF.flavor);
+    } else {
+      setScreen('victory');
+    }
   }
 
   function handleConfirmLoadout({ attackPower: atk, isPerfectBuild, bonusHeal }) {
@@ -48,68 +83,43 @@ export default function App() {
       setHeroHp((hp) => Math.min(HERO_MAX_HP, hp + bonusHeal));
       setScore((s) => s + 150);
       setPerfectRanks((p) => p + 1);
-      setCombatFeedback('Sinergia Perfeita! +10 ATK');
-    } else {
-      setCombatFeedback(floorData.flavor);
     }
-    setBossHp(floorData.bossHp);
-    setScreen('clash');
+    advanceToNextFloor();
   }
 
   function handleResolveClash(result) {
     if (result.advance) {
-      if (heroHp <= 0) {
-        setScreen('gameover');
-      } else {
-        setScreen('arcane');
-      }
+      advanceToNextFloor();
       return;
     }
 
-    const nextBossHp = Math.max(15, bossHp - result.damageDealt);
     const nextHeroHp = Math.max(0, heroHp - result.damageTaken);
-    setBossHp(nextBossHp);
+    setBossHp(0); // Chefe derrotado neste andar
     setHeroHp(nextHeroHp);
     setScore((s) => s + result.damageDealt * 3 + (result.isPerfect ? 200 : 0));
     if (result.isPerfect) setPerfectRanks((p) => p + 1);
 
     triggerHit(
       result.damageTaken > 0 ? 'hero' : 'boss',
-      `Rank ${result.rank}! -${result.damageDealt} HP no Chefe`
+      `${floorData.bossName} derrotado! (Rank ${result.rank})`
     );
   }
 
   function handleResolveArcane(result) {
     if (result.advance) {
-      if (heroHp <= 0) {
-        setScreen('gameover');
-        return;
-      }
-      if (floorIndex + 1 < FLOORS.length) {
-        const nextIdx = floorIndex + 1;
-        setFloorIndex(nextIdx);
-        setBossHp(FLOORS[nextIdx].bossHp);
-        setHeroHp((hp) => Math.min(HERO_MAX_HP, hp + 25)); // descanso entre andares
-        setCombatFeedback('');
-        setScreen('forge');
-      } else {
-        setScreen('victory');
-      }
+      advanceToNextFloor();
       return;
     }
 
-    const nextBossHp = Math.max(0, bossHp - result.damageDealt);
     const nextHeroHp = Math.max(0, heroHp - result.damageTaken);
-    setBossHp(nextBossHp);
+    setBossHp(0); // Chefe final derrotado
     setHeroHp(nextHeroHp);
     setScore((s) => s + result.damageDealt * 4 + (result.isPerfect ? 250 : 0));
     if (result.isPerfect) setPerfectRanks((p) => p + 1);
 
     triggerHit(
       'boss',
-      nextBossHp === 0
-        ? `${floorData.bossName} derrotado!`
-        : `Golpe Arcano! -${result.damageDealt} HP`
+      `${floorData.bossName} derrotado! (Rank ${result.rank})`
     );
   }
 
@@ -128,7 +138,9 @@ export default function App() {
             <div className="logo-emblem">⚔️</div>
             <div>
               <div className="logo-title">ECHO BLADE</div>
-              <div className="logo-sub">Torre de Aethelgard</div>
+              <div className="logo-sub">
+                {isHardMode ? 'Torre Sombria' : 'Torre de Aethelgard'}
+              </div>
             </div>
           </div>
 
@@ -141,7 +153,9 @@ export default function App() {
                 </span>
                 <span className="hud-chip">
                   <Shield size={14} color="#38bdf8" />
-                  <span>Andar {floorIndex + 1}/3</span>
+                  <span>
+                    Andar {floorData.floor}/{totalFloors}
+                  </span>
                 </span>
                 <span className="hud-chip">
                   <Trophy size={14} color="#facc15" />
@@ -171,23 +185,22 @@ export default function App() {
             <h1>ECHO BLADE</h1>
             <p className="title-lore">
               Escale os três andares da <strong>Torre de Aethelgard</strong>.
-              Escolha suas relíquias na forja, sincronize suas posturas contra os
-              golpes dos guardiões e canalize cadeias arcanas crescentes para
-              derrubar o Dragão do Eco.
+              Cada andar traz uma provação única: equipe-se na Forja, vença o
+              Duelo do Cavaleiro e quebre o Escudo Arcano do Dragão do Eco!
             </p>
 
             <button
               type="button"
               className="btn btn-gold"
               style={{ fontSize: '1.05rem', padding: '14px 32px' }}
-              onClick={startExpedition}
+              onClick={() => startExpedition(false)}
             >
               <Swords size={20} />
               <span>Iniciar Expedição</span>
             </button>
 
             <div className="floor-preview-grid">
-              {FLOORS.map((f) => (
+              {TOWER_FLOORS.map((f) => (
                 <div key={f.floor} className="floor-card">
                   <div
                     style={{
@@ -227,68 +240,120 @@ export default function App() {
           </section>
         )}
 
-        {/* Forja antes do Chefe */}
-        {screen === 'forge' && (
-          <ForgeInventoryPhase
-            key={`forge-${floorData.floor}`}
-            floorData={floorData}
-            xrayMode={xrayMode}
-            onConfirmLoadout={handleConfirmLoadout}
-          />
-        )}
-
-        {/* Arena de Batalha (Fases 1 e 2) */}
-        {(screen === 'clash' || screen === 'arcane') && (
+        {/* Expedição Ativa */}
+        {screen === 'playing' && (
           <>
-            <BattleArenaHeader
-              floorData={floorData}
-              heroHp={heroHp}
-              heroMaxHp={HERO_MAX_HP}
-              bossHp={bossHp}
-              bossMaxHp={floorData.bossHp}
-              attackPower={attackPower}
-              synergyBonus={synergyBonus}
-              combatFeedback={combatFeedback}
-              hitTarget={hitTarget}
-            />
+            {/* Barra visual de progresso dos andares */}
+            <nav className="tower-stepper" aria-label="Progresso na Torre">
+              {activeFloors.map((f, idx) => {
+                const isCurrent = idx === floorIndex;
+                const isCleared = idx < floorIndex;
+                return (
+                  <div
+                    key={f.floor}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 10 }}
+                  >
+                    <div
+                      className={`tower-step ${
+                        isCurrent ? 'current' : isCleared ? 'cleared' : ''
+                      }`}
+                    >
+                      {isCleared ? (
+                        <CheckCircle2 size={15} />
+                      ) : (
+                        <span>{f.bossAvatar}</span>
+                      )}
+                      <span>
+                        Andar {f.floor}: {f.shortName}
+                      </span>
+                    </div>
+                    {idx < activeFloors.length - 1 && (
+                      <span className="tower-step-arrow">→</span>
+                    )}
+                  </div>
+                );
+              })}
+            </nav>
 
-            {screen === 'clash' && (
-              <BattleClashPhase
-                key={`clash-${floorData.floor}`}
+            {floorData.type === 'forge' && (
+              <ForgeInventoryPhase
+                key={`forge-${floorData.floor}`}
                 floorData={floorData}
-                attackPower={attackPower}
+                nextFloorName={nextFloor?.bossName || 'Próximo Andar'}
                 xrayMode={xrayMode}
-                onResolveClash={handleResolveClash}
+                onConfirmLoadout={handleConfirmLoadout}
               />
             )}
 
-            {screen === 'arcane' && (
-              <ArcaneChainPhase
-                key={`arcane-${floorData.floor}`}
-                floorData={floorData}
-                attackPower={attackPower}
-                xrayMode={xrayMode}
-                onResolveArcane={handleResolveArcane}
-              />
+            {(floorData.type === 'clash' || floorData.type === 'arcane') && (
+              <>
+                <BattleArenaHeader
+                  floorData={floorData}
+                  totalFloors={totalFloors}
+                  heroHp={heroHp}
+                  heroMaxHp={HERO_MAX_HP}
+                  bossHp={bossHp}
+                  bossMaxHp={floorData.bossHp}
+                  attackPower={attackPower}
+                  synergyBonus={synergyBonus}
+                  combatFeedback={combatFeedback}
+                  hitTarget={hitTarget}
+                />
+
+                {floorData.type === 'clash' && (
+                  <BattleClashPhase
+                    key={`clash-${floorData.floor}`}
+                    floorData={floorData}
+                    nextFloorName={nextFloor?.bossName || 'Próximo Andar'}
+                    attackPower={attackPower}
+                    xrayMode={xrayMode}
+                    onResolveClash={handleResolveClash}
+                  />
+                )}
+
+                {floorData.type === 'arcane' && (
+                  <ArcaneChainPhase
+                    key={`arcane-${floorData.floor}`}
+                    floorData={floorData}
+                    isLastFloor={!nextFloor}
+                    attackPower={attackPower}
+                    xrayMode={xrayMode}
+                    onResolveArcane={handleResolveArcane}
+                  />
+                )}
+              </>
             )}
           </>
         )}
 
         {/* Tela de Vitória ou Derrota */}
         {(screen === 'victory' || screen === 'gameover') && (
-          <section className="panel panel-gold" style={{ textAlign: 'center', maxWidth: 660, margin: '24px auto' }}>
+          <section
+            className="panel panel-gold"
+            style={{ textAlign: 'center', maxWidth: 680, margin: '24px auto' }}
+          >
             <div style={{ fontSize: '3.2rem', marginBottom: 10 }}>
               {screen === 'victory' ? '👑' : '💀'}
             </div>
-            <h1 className="font-display" style={{ fontSize: '2rem', color: screen === 'victory' ? '#fde047' : '#fda4af' }}>
+            <h1
+              className="font-display"
+              style={{
+                fontSize: '2rem',
+                color: screen === 'victory' ? '#fde047' : '#fda4af',
+              }}
+            >
               {screen === 'victory'
-                ? 'Torre Conquistada!'
+                ? isHardMode
+                  ? 'Torre Sombria Conquistada!'
+                  : 'Torre de Aethelgard Conquistada!'
                 : 'Você Caiu na Torre'}
             </h1>
             <p style={{ color: 'var(--text-secondary)', margin: '10px 0 24px' }}>
               {screen === 'victory'
-                ? 'Aethel, o Dragão do Eco, foi derrotado e o silêncio retornou a Aethelgard.'
-                : `Você chegou até o Andar ${floorIndex + 1} (${floorData.bossName}). Ajuste suas relíquias e tente novamente!`}
+                ? isHardMode
+                  ? 'Você superou até a forma verdadeira do Dragão do Eco!'
+                  : 'Aethel, o Dragão do Eco, foi derrotado! Pronto para encarar a Torre Sombria (Andares 4–6)?'
+                : `Você chegou até o Andar ${floorData.floor} (${floorData.bossName}). Ajuste suas relíquias e tente novamente!`}
             </p>
 
             <div
@@ -310,11 +375,28 @@ export default function App() {
               </div>
             </div>
 
-            <div style={{ display: 'flex', justifyContent: 'center', gap: 12, flexWrap: 'wrap' }}>
+            <div
+              style={{
+                display: 'flex',
+                justifyContent: 'center',
+                gap: 12,
+                flexWrap: 'wrap',
+              }}
+            >
+              {screen === 'victory' && !isHardMode && (
+                <button
+                  type="button"
+                  className="btn btn-crimson"
+                  onClick={() => startExpedition(true)}
+                >
+                  <Flame size={16} />
+                  <span>Desafiar Torre Sombria (Andares 4–6)</span>
+                </button>
+              )}
               <button
                 type="button"
                 className="btn btn-gold"
-                onClick={startExpedition}
+                onClick={() => startExpedition(false)}
               >
                 <RotateCcw size={16} />
                 <span>Jogar Novamente</span>
@@ -325,7 +407,9 @@ export default function App() {
                 onClick={() => setXrayMode((v) => !v)}
               >
                 <Cpu size={16} />
-                <span>{xrayMode ? 'Ocultar Bastidores PA' : 'Ver Algoritmos Usados'}</span>
+                <span>
+                  {xrayMode ? 'Ocultar Bastidores PA' : 'Ver Algoritmos Usados'}
+                </span>
               </button>
             </div>
 
@@ -334,15 +418,35 @@ export default function App() {
                 <strong style={{ color: '#d8b4fe' }}>
                   Algoritmos de Programação Dinâmica escondidos nesta partida:
                 </strong>
-                <ul style={{ marginTop: 8, paddingLeft: 20, fontSize: '0.86rem', color: 'var(--text-secondary)', display: 'grid', gap: 6 }}>
+                <ul
+                  style={{
+                    marginTop: 8,
+                    paddingLeft: 20,
+                    fontSize: '0.86rem',
+                    color: 'var(--text-secondary)',
+                    display: 'grid',
+                    gap: 6,
+                  }}
+                >
                   <li>
-                    <strong>Forja do Guardião → Mochila 0-1 (O(n × W))</strong>: calculou a combinação ótima de relíquias para conceder o bônus secreto de Sinergia Perfeita.
+                    <strong>Andar 1 (Forja) → Mochila 0-1 (O(n × W))</strong>:
+                    calculou a combinação ótima de relíquias para conceder o bônus
+                    secreto de Sinergia Perfeita.
                   </li>
                   <li>
-                    <strong>Duelo de Posturas → Alinhamento de Sequências / Needleman-Wunsch (O(m × n))</strong>: comparou suas esquivas e golpes contra a matriz ótima para definir o Rank (S/A/B/C) e o dano crítico.
+                    <strong>
+                      Andar 2 (Duelo) → Alinhamento de Sequências / Needleman-Wunsch
+                      (O(m × n))
+                    </strong>
+                    : comparou suas esquivas e golpes contra a matriz ótima para
+                    definir o Rank (S/A/B/C) e o dano crítico.
                   </li>
                   <li>
-                    <strong>Quebra de Escudo Arcano → Maior Subsequência Crescente / LIS (O(n²))</strong>: determinou a maior cadeia crescente possível na arena de runas para ativar a Sobrecarga Arcana.
+                    <strong>
+                      Andar 3 (Dragão) → Maior Subsequência Crescente / LIS (O(n²))
+                    </strong>
+                    : determinou a maior cadeia crescente possível na arena de runas
+                    para ativar a Sobrecarga Arcana.
                   </li>
                 </ul>
               </div>
