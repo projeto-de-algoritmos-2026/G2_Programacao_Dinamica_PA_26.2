@@ -23,6 +23,10 @@ Na superfície, o jogador vive uma expedição de fantasia sombria enfrentando g
 - **Modos de Jogo e Rejogabilidade:** Campanha Clássica ou com **Desafios Procedurais**, **Torre Sombria (Andares 5–8)** e **Modo Infinito** com dificuldade escalável.
 - **Hall da Fama Local & Áudio:** Persistência de recordes e histórico em `localStorage`, resumo detalhado por andar ao fim da partida e efeitos sonoros sintetizados via Web Audio API (com botão de *mute*).
 
+## Vídeo de apresentação
+
+https://drive.google.com/file/d/1OXL_z3KnyTIwjqmWFkeIEqdBsbDbdmeh/view?usp=sharing
+
 ## Como Executar
 
 Pré-requisito: **Node.js 18+**
