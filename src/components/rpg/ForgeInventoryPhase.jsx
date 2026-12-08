@@ -1,14 +1,26 @@
-import { useState, useMemo } from 'react';
-import { Hammer, ArrowRight, ShieldCheck, Cpu } from 'lucide-react';
+import { useState, useMemo, useEffect } from 'react';
+import { Hammer, ArrowRight, ShieldCheck, Cpu, Sparkles } from 'lucide-react';
 import { solveKnapsack } from '../../algorithms/knapsack.js';
+import { getRatioRank } from '../../game/campaignData.js';
+import { playEquip, playAttack } from '../../game/soundEffects.js';
+import DpStepPlayer from './DpStepPlayer.jsx';
 
 export default function ForgeInventoryPhase({
   floorData,
   nextFloorName,
   xrayMode,
   onConfirmLoadout,
+  onAdvanceFloor,
 }) {
   const [equippedIds, setEquippedIds] = useState([]);
+  const [confirmed, setConfirmed] = useState(false);
+  const [dpStep, setDpStep] = useState(-1);
+
+  useEffect(() => {
+    setEquippedIds([]);
+    setConfirmed(false);
+    setDpStep(-1);
+  }, [floorData]);
 
   const solution = useMemo(
     () => solveKnapsack(floorData.relics, floorData.bagCapacity),
@@ -16,6 +28,10 @@ export default function ForgeInventoryPhase({
   );
 
   const pathSet = useMemo(() => new Set(solution.path), [solution.path]);
+  const optimalItemSet = useMemo(
+    () => new Set(solution.optimalItemIds),
+    [solution.optimalItemIds]
+  );
 
   const stats = useMemo(() => {
     return floorData.relics.reduce(
@@ -36,20 +52,46 @@ export default function ForgeInventoryPhase({
     Math.round((stats.weight / floorData.bagCapacity) * 100)
   );
 
+  const rankInfo = useMemo(
+    () => getRatioRank(stats.power, solution.optimalValue),
+    [stats.power, solution.optimalValue]
+  );
+
+  const isPerfectBuild = stats.power >= solution.optimalValue;
+
   function toggleRelic(id) {
+    if (confirmed) return;
+    const willEquip = !equippedIds.includes(id);
+    playEquip(willEquip);
     setEquippedIds((prev) =>
       prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
     );
   }
 
-  function handleEnterBattle() {
-    if (isOverload) return;
-    const isPerfectBuild = stats.power >= solution.optimalValue;
+  function handleConfirm() {
+    if (isOverload || equippedIds.length === 0 || confirmed) return;
+    setConfirmed(true);
+    playAttack(isPerfectBuild);
     onConfirmLoadout({
       attackPower: stats.power + (isPerfectBuild ? 10 : 0),
       isPerfectBuild,
       bonusHeal: isPerfectBuild ? 15 : 0,
+      rank: rankInfo.rank,
+      playerScore: stats.power,
+      optimalScore: solution.optimalValue,
     });
+  }
+
+  // Calcula até qual célula (i, w) está visível na animação do Raio-X
+  const activeStepInfo =
+    dpStep >= 0 && dpStep < solution.steps.length ? solution.steps[dpStep] : null;
+  const colsCount = floorData.bagCapacity + 1;
+
+  function isCellVisible(i, w) {
+    if (!activeStepInfo) return true;
+    if (i === 0) return true;
+    const cellIdx = (i - 1) * colsCount + w;
+    return cellIdx <= dpStep;
   }
 
   return (
@@ -89,15 +131,17 @@ export default function ForgeInventoryPhase({
           </p>
         </div>
 
-        <button
-          type="button"
-          className="btn btn-gold"
-          disabled={isOverload || equippedIds.length === 0}
-          onClick={handleEnterBattle}
-        >
-          <span>Subir para o Andar {floorData.floor + 1} ({nextFloorName})</span>
-          <ArrowRight size={16} />
-        </button>
+        {!confirmed && (
+          <button
+            type="button"
+            className="btn btn-gold"
+            disabled={isOverload || equippedIds.length === 0}
+            onClick={handleConfirm}
+          >
+            <Sparkles size={16} />
+            <span>Forjar Equipamento</span>
+          </button>
+        )}
       </div>
 
       {/* Medidor de Peso da Mochila */}
@@ -143,11 +187,15 @@ export default function ForgeInventoryPhase({
       <div className="relic-grid">
         {floorData.relics.map((relic) => {
           const isEquipped = equippedIds.includes(relic.id);
+          const isOptimal = optimalItemSet.has(relic.id);
           return (
             <button
               key={relic.id}
               type="button"
-              className={`relic-card ${isEquipped ? 'equipped' : ''}`}
+              disabled={confirmed}
+              className={`relic-card ${isEquipped ? 'equipped' : ''} ${
+                confirmed && xrayMode && isOptimal ? 'optimal-reveal' : ''
+              }`}
               onClick={() => toggleRelic(relic.id)}
             >
               <div
@@ -158,20 +206,25 @@ export default function ForgeInventoryPhase({
                 }}
               >
                 <span style={{ fontSize: '1.6rem' }}>{relic.icon}</span>
-                {isEquipped && (
-                  <span
-                    style={{
-                      display: 'inline-flex',
-                      alignItems: 'center',
-                      gap: 4,
-                      fontSize: '0.72rem',
-                      fontWeight: 700,
-                      color: '#fde047',
-                    }}
-                  >
-                    <ShieldCheck size={14} /> Equipado
-                  </span>
-                )}
+                <div style={{ display: 'flex', gap: 6, alignItems: 'center' }}>
+                  {confirmed && xrayMode && isOptimal && (
+                    <span className="optimal-pill">★ Ótimo</span>
+                  )}
+                  {isEquipped && (
+                    <span
+                      style={{
+                        display: 'inline-flex',
+                        alignItems: 'center',
+                        gap: 4,
+                        fontSize: '0.72rem',
+                        fontWeight: 700,
+                        color: '#fde047',
+                      }}
+                    >
+                      <ShieldCheck size={14} /> Equipado
+                    </span>
+                  )}
+                </div>
               </div>
               <div style={{ fontWeight: 700, fontSize: '0.96rem' }}>
                 {relic.name}
@@ -200,22 +253,78 @@ export default function ForgeInventoryPhase({
         })}
       </div>
 
+      {/* Banner de feedback imediato da Forja */}
+      {confirmed && (
+        <div className="rank-banner">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div className="rank-letter" style={{ color: rankInfo.color }}>
+              {rankInfo.rank}
+            </div>
+            <div>
+              <div
+                style={{
+                  fontWeight: 800,
+                  fontSize: '1.05rem',
+                  color: rankInfo.color,
+                }}
+              >
+                {isPerfectBuild
+                  ? '✦ SINERGIA PERFEITA ATIVADA!'
+                  : 'Equipamento Forjado!'}
+              </div>
+              <p style={{ fontSize: '0.88rem', color: 'var(--text-secondary)' }}>
+                {isPerfectBuild ? (
+                  <>
+                    Você atingiu o poder máximo possível (
+                    <strong className="mono" style={{ color: '#fde047' }}>
+                      {stats.power} / {solution.optimalValue}
+                    </strong>
+                    ) e ganhou <strong style={{ color: '#34d399' }}>+10 ATK bônus</strong> e{' '}
+                    <strong style={{ color: '#34d399' }}>+15 HP</strong>!
+                  </>
+                ) : (
+                  <>
+                    Poder equipado:{' '}
+                    <strong className="mono" style={{ color: '#fde047' }}>
+                      +{stats.power} ATK
+                    </strong>{' '}
+                    (ótimo da mochila: <strong className="mono">{solution.optimalValue}</strong>).
+                  </>
+                )}
+              </p>
+            </div>
+          </div>
+
+          <button type="button" className="btn btn-gold" onClick={onAdvanceFloor}>
+            <span>Subir para o Andar {floorData.floor + 1} ({nextFloorName})</span>
+            <ArrowRight size={16} />
+          </button>
+        </div>
+      )}
+
       {/* Raio-X PA (Oculto por padrão) */}
       {xrayMode && (
         <div className="xray-panel">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#d8b4fe', fontWeight: 700 }}>
             <Cpu size={18} />
             <span>
-              Raio-X PA — Motor Oculto: Problema da Mochila 0-1 (O(n × W))
+              Raio-X PA — Motor Oculto: Problema da Mochila 0-1
             </span>
           </div>
           <p style={{ fontSize: '0.82rem', color: 'var(--text-secondary)', marginTop: 4 }}>
             Poder atual: <code className="mono">{stats.power}</code> | Máximo
             possível com {floorData.bagCapacity} kg:{' '}
-            <code className="mono">{solution.optimalValue}</code>. Se você
-            atingir o ótimo, ativa o bônus oculto de{' '}
-            <strong>Sinergia Perfeita (+10 ATK e +15 HP)</strong>!
+            <code className="mono">{solution.optimalValue}</code>. Ao atingir o
+            ótimo, ativa <strong>Sinergia Perfeita (+10 ATK e +15 HP)</strong>.
           </p>
+
+          <DpStepPlayer
+            steps={solution.steps}
+            currentStep={dpStep}
+            onStepChange={setDpStep}
+            recurrence="dp[i][w] = max(dp[i-1][w], dp[i-1][w - peso[i]] + valor[i])"
+            complexity="Tempo: O(n × W) · Espaço: O(n × W)"
+          />
 
           <div className="dp-table-wrapper">
             <table className="dp-table">
@@ -235,14 +344,29 @@ export default function ForgeInventoryPhase({
                         ? '0'
                         : `${floorData.relics[i - 1].icon} (${floorData.relics[i - 1].weight}kg)`}
                     </th>
-                    {row.map((val, w) => (
-                      <td
-                        key={w}
-                        className={pathSet.has(`${i},${w}`) ? 'dp-path' : ''}
-                      >
-                        {val}
-                      </td>
-                    ))}
+                    {row.map((val, w) => {
+                      const isCurrent =
+                        activeStepInfo &&
+                        activeStepInfo.i === i &&
+                        activeStepInfo.w === w;
+                      const visible = isCellVisible(i, w);
+                      const isPath = dpStep === -1 && pathSet.has(`${i},${w}`);
+
+                      return (
+                        <td
+                          key={w}
+                          className={
+                            isCurrent
+                              ? 'dp-current'
+                              : isPath
+                              ? 'dp-path'
+                              : ''
+                          }
+                        >
+                          {visible ? val : '·'}
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
               </tbody>
@@ -253,4 +377,3 @@ export default function ForgeInventoryPhase({
     </div>
   );
 }
-

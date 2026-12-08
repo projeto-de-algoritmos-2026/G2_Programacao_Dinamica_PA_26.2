@@ -167,30 +167,4 @@ export function evaluatePlayerAlignment(
   return { columns, totalScore };
 }
 
-const PRESET_CHALLENGES = {
-  facil: [
-    { seqA: 'GATTACA', seqB: 'GCATGCA', label: 'Amostra Alfa (DNA)' },
-    { seqA: 'ACGTAC', seqB: 'AGTACG', label: 'Fita Beta (DNA)' },
-    { seqA: 'CATG', seqB: 'CATTG', label: 'Mutação Simples' },
-    { seqA: 'GCTA', seqB: 'GATA', label: 'Sequência Curta' },
-  ],
-  medio: [
-    { seqA: 'AGTGATG', seqB: 'GTTAG', label: 'Segmento Viral' },
-    { seqA: 'TGACGTAC', seqB: 'GACGATC', label: 'Cadeia Mitocondrial' },
-    { seqA: 'ATCGATCG', seqB: 'ACGTTCG', label: 'Gene Sintético' },
-  ],
-  dificil: [
-    { seqA: 'AGCTGACGT', seqB: 'GCTAGCGAT', label: 'Genoma Complexo' },
-    { seqA: 'CGTACGTTA', seqB: 'CGATCGTAA', label: 'Mutação Múltipla' },
-    { seqA: 'TGCATGCTA', seqB: 'GCTACGTCA', label: 'Protocolo Ômega' },
-  ],
-};
-
-export function generateAlignmentChallenge(difficulty = 'facil', prevA = '') {
-  const list = PRESET_CHALLENGES[difficulty] || PRESET_CHALLENGES.facil;
-  const filtered = list.filter((item) => item.seqA !== prevA);
-  const pool = filtered.length > 0 ? filtered : list;
-  const pick = pool[Math.floor(Math.random() * pool.length)];
-  return { ...pick };
-}
 

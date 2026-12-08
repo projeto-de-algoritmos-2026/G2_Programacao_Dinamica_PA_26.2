@@ -78,32 +78,4 @@ export function solveLIS(nums) {
   };
 }
 
-export function validatePlayerSubsequence(nums, selectedIndices) {
-  for (let k = 1; k < selectedIndices.length; k++) {
-    const prevIdx = selectedIndices[k - 1];
-    const currIdx = selectedIndices[k];
-    if (currIdx <= prevIdx) {
-      return { valid: false, reason: 'Os índices devem seguir da esquerda para a direita.' };
-    }
-    if (nums[currIdx] <= nums[prevIdx]) {
-      return { valid: false, reason: 'Cada número precisa ser estritamente maior que o anterior.' };
-    }
-  }
-  return { valid: true, reason: '' };
-}
-
-export function generateLisChallenge(difficulty = 'facil') {
-  const config = {
-    facil: { size: 7, maxVal: 25 },
-    medio: { size: 10, maxVal: 40 },
-    dificil: { size: 13, maxVal: 60 },
-  }[difficulty] || { size: 7, maxVal: 25 };
-
-  // Gera uma sequência não trivial garantindo variedade
-  const nums = [];
-  for (let i = 0; i < config.size; i++) {
-    nums.push(Math.floor(Math.random() * config.maxVal) + 1);
-  }
-  return nums;
-}
 
